@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>물타기 계산기</title>
+<meta name="apple-mobile-web-app-title" content="물타기">
+<meta name="theme-color" content="#00463c">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 트레이더의 계기판 — 차분하고 정확, 숫자가 주인공
+   IDEA: 거래소 주문창 옆에 붙여 두는 가격 사다리 메모
+   PICTURE: 평단·추가매수가·새 평단·청산가를 한 눈금에 찍은 세로 가격 사다리
+   COLOUR/TYPE: 짙은 초록 바탕, 라임 화이트 숫자, 청산은 코랄 / Inter Tight + Inter
+   LAYOUT: 왼쪽 입력, 오른쪽 큰 결과+사다리, 아래 단계별 표; 600px 이하 세로 쌓기 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f2,#0d1714);--ink:light-dark(#10201b,#e9f3e4);--mut:light-dark(#566760,#9fb3aa);--line:light-dark(#d5ded7,#22332d);--card:light-dark(#fff,#13221d);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--ok:light-dark(#00745f,#7fd8b4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Inter Tight",Inter,"Apple SD Gothic Neo",sans-serif}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--g);color:#fff;padding:clamp(22px,3vw,40px) max(5vw,16px) clamp(26px,3vw,44px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top h1{margin:0 0 4px;font-size:clamp(28px,4vw,44px);line-height:1.05;text-wrap:balance}
+.top p{margin:0;color:#cfe3d6;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;margin-top:22px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:16px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:none;color:var(--mut);font:600 16px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.seg button.short[aria-pressed=true]{background:var(--coral);color:#1a0f0c}
+label{display:block;font-size:14px;color:var(--mut);margin:0 0 6px;font-weight:500}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+input{width:100%;min-height:46px;font:600 17px "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px}
+input:focus,button:focus-visible{outline:3px solid #9bd77a;outline-offset:1px;border-color:transparent}
+.lev{margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips button{min-height:40px;min-width:48px;padding:0 10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;font:600 14px "Inter Tight",sans-serif;cursor:pointer}
+.chips button.on{background:var(--g);border-color:var(--g);color:#fff}
+.levin{display:flex;align-items:center;gap:8px}.levin input{max-width:120px}.levin span{color:var(--mut);font-size:14px}
+h2{font-size:17px;margin:18px 0 8px}
+.add{display:grid;grid-template-columns:28px 1fr 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
+.add b{font:600 14px "Inter Tight";color:var(--mut);text-align:center}
+.x{min-height:44px;border:0;background:none;color:var(--mut);font-size:22px;cursor:pointer;border-radius:8px}
+.x:hover{color:var(--coral)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:none;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.mmr{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+<header class="top">
+ <div class="wrap">
+  <h1>물타기 계산기</h1>
+  <p>평단가·수량·레버리지를 넣고 추가 매수를 적으면 새 평단가와 청산가가 바로 나와요. (격리 마진 기준)</p>
+  <div class="grid">
+   <form class="panel" id="f" autocomplete="off">
+    <div class="seg" role="group" aria-label="포지션 방향">
+     <button type="button" id="dLong" aria-pressed="true">롱 (매수)</button>
+     <button type="button" id="dShort" class="short" aria-pressed="false">숏 (매도)</button>
+    </div>
+    <div class="row2">
+     <div><label for="p0">현재 평단가</label><input id="p0" inputmode="decimal" value="0.2500"></div>
+     <div><label for="q0">현재 수량</label><input id="q0" inputmode="decimal" value="10000"></div>
+    </div>
+    <div class="lev">
+     <label>레버리지</label>
+     <div class="chips" id="chips"></div>
+     <div class="levin"><input id="lev" inputmode="decimal" value="10" aria-label="레버리지 배수"><span>배 (1배 = 레버리지 없음)</span></div>
+    </div>
+    <h2>추가 매수 (물타기)</h2>
+    <div class="add" aria-hidden="true" style="margin-bottom:2px"><span></span><label style="margin:0">매수가</label><label style="margin:0">추가 수량</label><span></span></div>
+    <div id="adds"></div>
+    <div class="btns">
+     <button type="button" class="btn" id="plus">+ 단계 추가</button>
+     <button type="button" class="btn" id="reset">초기화</button>
+     <button type="button" class="btn pri" id="copy">결과 복사</button>
+    </div>
+    <div class="mmr">
+     <label for="mmr">현재 증거금 (선택)</label>
+     <input id="mmr" inputmode="decimal" value="" placeholder="비우면 기본 계산">
+     <p class="hint">비워두면 평단가×수량÷레버리지로 계산해요. 거래소 화면에 나오는 지금 포지션의 증거금(수수료·펀딩비가 반영된 금액)을 넣으면 그 금액으로 청산가를 계산해요. 물타기 때 들어가는 증거금(매수금액÷레버리지)은 자동으로 더해요.</p>
+    </div>
+   </form>
+   <section class="panel res" aria-live="polite">
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:18px}
+@media(max-width:600px){.res{grid-template-columns:minmax(0,1fr)}}
+.big{display:grid;gap:14px;align-content:start}
+.k{font-size:14px;color:var(--mut);margin:0}
+.v{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:2px 0 0;font-weight:700}
+.v.liq{color:var(--coral)}
+.d{font-size:14px;margin:4px 0 0;color:var(--mut)}
+.d strong{color:var(--ink)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.facts div{font-size:13px;color:var(--mut)}.facts .num{display:block;font-size:18px;color:var(--ink);font-weight:600}
+.fig{position:relative;min-height:340px;background:var(--bg);border-radius:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.warn{grid-column:1/-1;margin:0;font-size:14px;color:var(--coral);min-height:0}
+</style>
+    <div class="big">
+     <div><p class="k">다음 평단가</p><p class="v num" id="rAvg">–</p><p class="d" id="rAvgD"></p></div>
+     <div><p class="k">청산가</p><p class="v num liq" id="rLiq">–</p><p class="d" id="rLiqD"></p></div>
+     <div class="facts">
+      <div>총 수량<span class="num" id="fQty">–</span></div>
+      <div>포지션 규모<span class="num" id="fNot">–</span></div>
+      <div>총 증거금<span class="num" id="fMar">–</span></div>
+      <div>추가 투입 증거금<span class="num" id="fAdd">–</span></div>
+     </div>
+    </div>
+    <div class="fig" aria-label="가격 사다리"><svg id="lad"></svg></div>
+    <p class="warn" id="warn"></p>
+   </section>
+  </div>
+ </div>
+</header>
+
+<style>
+.band{padding:clamp(24px,3vw,44px) max(5vw,16px)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+td.lq{color:var(--coral);font-weight:600}
+.note{font-size:13px;color:var(--mut);max-width:70ch}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2 style="font-size:22px;margin:0 0 10px">단계별 평단가와 청산가</h2>
+  <div class="scroll"><table class="num"><thead><tr><th>단계</th><th>매수가</th><th>수량</th><th>누적 수량</th><th>평단가</th><th>청산가</th><th>평단→청산</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="note">계산식: 새 평단가 = (기존 평단가×기존 수량 + 매수가×추가 수량) ÷ 총 수량. 청산가(격리 기준) — 롱: 평단가 − 총 증거금÷총 수량, 숏: 평단가 + 총 증거금÷총 수량. 총 증거금은 입력한 현재 증거금(비우면 평단가×수량÷레버리지)에 물타기 매수금액÷레버리지를 더한 값이에요. 증거금이 0이 되는 가격이라 거래소의 유지증거금 때문에 실제 청산은 조금 더 일찍 일어날 수 있고, 교차(Cross) 마진은 계산이 달라요.</p>
+ </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LEVS=[1,2,3,5,10,20,50,75,100,125];
+let dir='long';
+const num=s=>{const v=parseFloat(String(s).replace(/,/g,'').trim());return isFinite(v)?v:NaN};
+const fmt=v=>{if(!isFinite(v))return'–';const a=Math.abs(v);const d=a===0?0:a>=1000?2:a>=1?4:a>=0.01?6:8;return v.toLocaleString('ko-KR',{minimumFractionDigits:0,maximumFractionDigits:d})};
+const pct=v=>isFinite(v)?(v>0?'+':'')+v.toFixed(2)+'%':'–';
+const liqOf=(a,q,mg)=>{if(!(a>0)||!(q>0)||!isFinite(mg))return NaN;return dir==='long'?Math.max(0,a-mg/q):a+mg/q};
+
+function addRow(p='',q=''){
+ const d=document.createElement('div');d.className='add';
+ d.innerHTML='<b></b><input inputmode="decimal" aria-label="매수가" class="ap"><input inputmode="decimal" aria-label="추가 수량" class="aq"><button type="button" class="x" aria-label="이 단계 삭제">×</button>';
+ d.querySelector('.ap').value=p;d.querySelector('.aq').value=q;
+ d.querySelector('.x').onclick=()=>{d.remove();if(!$('adds').children.length)addRow();calc()};
+ $('adds').appendChild(d);renum();
+}
+function renum(){[...$('adds').children].forEach((r,i)=>r.querySelector('b').textContent=i+1)}
+
+$('chips').innerHTML=LEVS.map(l=>`<button type="button" data-l="${l}">${l===1?'없음':l+'x'}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('lev').value=b.dataset.l;calc()};
+function setDir(d){dir=d;$('dLong').setAttribute('aria-pressed',d==='long');$('dShort').setAttribute('aria-pressed',d==='short');calc()}
+$('dLong').onclick=()=>setDir('long');$('dShort').onclick=()=>setDir('short');
+$('plus').onclick=()=>{addRow();calc();$('adds').lastElementChild.querySelector('.ap').focus()};
+$('reset').onclick=()=>{$('p0').value='';$('q0').value='';$('lev').value='1';$('mmr').value='';$('adds').innerHTML='';addRow();setDir('long');$('p0').focus()};
+$('f').addEventListener('input',calc);$('f').addEventListener('submit',e=>e.preventDefault());
+
+let last=null;
+function calc(){
+ const p0=num($('p0').value),q0=num($('q0').value);
+ let L=num($('lev').value);
+ document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',+b.dataset.l===L));
+ const warn=[];
+ if(!(L>=1)){warn.push('레버리지는 1배 이상으로 넣어주세요.');L=NaN}
+ const mRaw=$('mmr').value.trim(),mIn=num(mRaw),useM=mRaw!==''&&mIn>0;
+ if(mRaw!==''&&!(mIn>0))warn.push('증거금은 0보다 큰 숫자로 넣어주세요. (지금은 기본 계산)');
+ const steps=[];let ok=p0>0&&q0>0;
+ if(!ok&&($('p0').value||$('q0').value))warn.push('현재 평단가와 수량을 0보다 크게 넣어주세요.');
+ let cost=p0*q0,qty=q0,mg=useM?mIn:p0*q0/L;
+ if(ok)steps.push({n:'현재',p:p0,q:q0,qt:qty,a:p0,mg,l:liqOf(p0,qty,mg)});
+ [...$('adds').children].forEach((r,i)=>{
+  const p=num(r.querySelector('.ap').value),q=num(r.querySelector('.aq').value);
+  if(!ok||!(p>0)||!(q>0))return;
+  cost+=p*q;qty+=q;mg+=p*q/L;const a=cost/qty;
+  steps.push({n:(i+1)+'차',p,q,qt:qty,a,mg,l:liqOf(a,qty,mg)});
+ });
+ const m=useM?mIn:null;
+ const s0=steps[0],sN=steps[steps.length-1];
+ if(sN&&s0){
+  if(steps.length>1&&isFinite(s0.l)){
+   const hit=steps.slice(1).find(s=>dir==='long'?s.p<=s0.l&&s0.l>0:s.p>=s0.l);
+   if(hit)warn.push(`${hit.n} 매수가가 현재 청산가(${fmt(s0.l)})를 넘어가요. 그 가격에 닿기 전에 청산될 수 있어요.`);
+  }
+  $('rAvg').textContent=fmt(sN.a);
+  $('rAvgD').innerHTML=steps.length>1?`기존 ${fmt(s0.a)} → <strong>${pct((sN.a/s0.a-1)*100)}</strong>`:'추가 매수를 넣으면 바뀐 평단가가 나와요';
+  $('rLiq').textContent=fmt(sN.l);
+  const dist=(sN.l/sN.a-1)*100;
+  $('rLiqD').innerHTML=sN.l===0&&dir==='long'?'레버리지가 없어 청산되지 않아요':`평단 대비 <strong>${pct(dist)}</strong>`+(steps.length>1?` · 기존 청산가 ${fmt(s0.l)}`:'');
+  $('fQty').textContent=fmt(sN.qt);
+  $('fNot').textContent=fmt(cost);
+  $('fMar').textContent=fmt(sN.mg);
+  $('fAdd').textContent=isFinite(L)?fmt((cost-p0*q0)/L):'–';
+ }else{['rAvg','rLiq','fQty','fNot','fMar','fAdd'].forEach(k=>$(k).textContent='–');$('rAvgD').textContent='';$('rLiqD').textContent=''}
+ $('warn').textContent=warn.join(' ');
+ $('tb').innerHTML=steps.map(s=>`<tr><td>${s.n}</td><td>${fmt(s.p)}</td><td>${fmt(s.q)}</td><td>${fmt(s.qt)}</td><td>${fmt(s.a)}</td><td class="lq">${fmt(s.l)}</td><td>${s.l===0&&dir==='long'?'청산 없음':pct((s.l/s.a-1)*100)}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:left;color:var(--mut)">현재 평단가와 수량을 넣어주세요.</td></tr>';
+ last={steps,L,m,dir};draw();save();
+}
+
+const svg=$('lad');
+function draw(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H||!last||!last.steps.length){svg.innerHTML='';return}
+ const st=last.steps,s0=st[0],sN=st[st.length-1];
+ const mk=[{v:s0.a,t:'기존 평단',c:'var(--mut)'}];
+ st.slice(1).forEach(s=>mk.push({v:s.p,t:s.n+' 매수',c:'var(--ok)',dot:1}));
+ if(st.length>1)mk.push({v:sN.a,t:'새 평단',c:'var(--ink)',b:1});
+ if(isFinite(sN.l))mk.push({v:sN.l,t:'청산가',c:'var(--coral)',b:1});
+ const vs=mk.map(x=>x.v);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi===lo){hi*=1.05;lo*=0.95}
+ const pad=(hi-lo)*0.08,T=26,B=H-26,X=W<300?44:56;
+ const y=v=>T+(hi+pad-v)/((hi-lo)+2*pad)*(B-T);
+ mk.forEach(x=>x.y=y(x.v));
+ const lab=mk.map((x,i)=>({...x,i})).sort((a,b)=>a.y-b.y);
+ for(let i=1;i<lab.length;i++)if(lab[i].y-lab[i-1].y<30)lab[i].ly=(lab[i-1].ly??lab[i-1].y)+30;
+ lab.forEach(x=>x.ly=x.ly??x.y);
+ const over=lab.length?lab[lab.length-1].ly-(H-14):0;if(over>0)lab.forEach(x=>x.ly-=over);
+ let g=`<line x1="${X}" x2="${X}" y1="${T}" y2="${B}" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>`;
+ if(isFinite(sN.l)){const ya=y(sN.a),yl=y(sN.l);g+=`<rect x="${X-3}" width="6" y="${Math.min(ya,yl)}" height="${Math.abs(yl-ya)}" fill="var(--coral)" opacity=".35" rx="3"/>`}
+ lab.forEach(x=>{
+  g+=`<line x1="${X-14}" x2="${X+14}" y1="${x.y}" y2="${x.y}" stroke="${x.c}" stroke-width="${x.b?3:2}"/>`;
+  if(x.dot)g+=`<circle cx="${X}" cy="${x.y}" r="5" fill="${x.c}"/>`;
+  g+=`<path d="M${X+16} ${x.y} L${X+22} ${x.ly}" stroke="${x.c}" fill="none" opacity=".6"/>`;
+  g+=`<text x="${X+26}" y="${x.ly-2}" font-size="12" fill="var(--mut)" font-family="Inter,sans-serif">${x.t}</text><text x="${X+26}" y="${x.ly+13}" font-size="14" font-weight="700" fill="${x.c}" font-family="Inter Tight,sans-serif">${fmt(x.v)}</text>`;
+ });
+ g+=`<text x="10" y="${T-8}" font-size="12" fill="var(--mut)">가격 ↑</text>`;
+ svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+$('copy').onclick=async()=>{
+ if(!last||!last.steps.length)return;const s=last.steps,n=s[s.length-1];
+ const t=[`[물타기 계산] ${last.dir==='long'?'롱':'숏'} ${last.L}x`,...s.map(x=>`${x.n}: 매수가 ${fmt(x.p)} / 수량 ${fmt(x.q)} → 평단 ${fmt(x.a)} / 청산 ${fmt(x.l)}`),`최종 평단 ${fmt(n.a)} · 청산가 ${fmt(n.l)} · 총 수량 ${fmt(n.qt)}`].join('\n');
+ try{await navigator.clipboard.writeText(t);$('copy').textContent='복사됨 ✓'}catch(e){$('copy').textContent='복사 안 됨'}
+ setTimeout(()=>$('copy').textContent='결과 복사',1500);
+};
+
+const KEY='mulcalc-v1';
+function save(){try{localStorage.setItem(KEY,JSON.stringify({dir,p0:$('p0').value,q0:$('q0').value,lev:$('lev').value,mmr:$('mmr').value,adds:[...$('adds').children].map(r=>[r.querySelector('.ap').value,r.querySelector('.aq').value])}))}catch(e){}}
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(saved&&saved.adds){$('p0').value=saved.p0;$('q0').value=saved.q0;$('lev').value=saved.lev;$('mmr').value=saved.mmr==='0'?'':saved.mmr;saved.adds.forEach(a=>addRow(a[0],a[1]));if(!saved.adds.length)addRow();dir=saved.dir==='short'?'short':'long'}
+else{addRow('0.2300','10000')}
+setDir(dir);
+}
+</script>
+</body>
+</html>
